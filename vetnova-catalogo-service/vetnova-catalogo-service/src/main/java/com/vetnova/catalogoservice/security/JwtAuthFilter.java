@@ -23,6 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String metodo = request.getMethod();
         String uri = request.getRequestURI();
 
+        // Permite consultar productos sin token
         return metodo.equals("GET") && uri.startsWith("/api/productos");
     }
 
@@ -45,8 +46,25 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             Claims claims = jwtService.validarToken(token);
 
-            request.setAttribute("correo", claims.getSubject());
-            request.setAttribute("rol", claims.get("rol"));
+            String correo = claims.getSubject();
+            String rol = claims.get("rol", String.class);
+
+            request.setAttribute("correo", correo);
+            request.setAttribute("rol", rol);
+
+            String metodo = request.getMethod();
+            String uri = request.getRequestURI();
+
+            // Solo ADMIN puede modificar productos
+            if (uri.startsWith("/api/productos") &&
+                    (metodo.equals("POST") || metodo.equals("PUT") || metodo.equals("DELETE"))) {
+
+                if (!"ADMIN".equals(rol)) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.getWriter().write("Acceso denegado. Solo ADMIN puede modificar el catalogo");
+                    return;
+                }
+            }
 
             filterChain.doFilter(request, response);
 
